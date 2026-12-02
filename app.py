@@ -758,10 +758,45 @@ initial_explanation, initial_status = render_step(
 )
 
 # --------------------------------------------------
+# CUSTOM VISUAL THEME
+# --------------------------------------------------
+
+CUSTOM_CSS = """
+/* Soft pink buttons */
+#scholarship-app button.primary {
+    background: #E8B8C4 !important;
+    border: 1px solid #E8B8C4 !important;
+    color: #663344 !important;
+    border-radius: 9px !important;
+}
+
+#scholarship-app button.primary:hover {
+    background: #DDA3B3 !important;
+    border-color: #DDA3B3 !important;
+}
+
+/* Secondary buttons */
+#scholarship-app button.secondary {
+    background: #F7E5E9 !important;
+    border: 1px solid #E8C5CE !important;
+    color: #784454 !important;
+    border-radius: 9px !important;
+}
+
+#scholarship-app button.secondary:hover {
+    background: #EFD2DA !important;
+}
+"""
+
+# --------------------------------------------------
 # 8. BUILD THE APPLICATION
 # --------------------------------------------------
 
-with gr.Blocks(title="Scholarship Shortlist") as demo:
+with gr.Blocks(
+    title="Scholarship Shortlist",
+    css=CUSTOM_CSS,
+    elem_id="scholarship-app"
+) as demo:
 
     # Shared application data.
     applicant_pool = gr.State(initial_pool)
@@ -769,13 +804,16 @@ with gr.Blocks(title="Scholarship Shortlist") as demo:
     ranked_state = gr.State(initial_ranking)
 
     gr.Markdown(
-        """
-        # Scholarship Shortlist
-        ### A scholarship applicant ranking and decision-support tool
+    """
+    # Scholarship Shortlist 
 
-        Manage applicants, explore the Merge Sort algorithm,
-        and identify the highest-scoring candidates.
-        """
+    * A scholarship applicant ranking and decision-support tool *
+
+    Manage your applicant pool, explore the Merge Sort algorithm,
+    and discover your highest-scoring scholarship candidates.
+
+    ---
+    """
     )
 
     # ==================================================
