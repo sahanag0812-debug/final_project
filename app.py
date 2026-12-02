@@ -294,6 +294,126 @@ def rank_applicants(applicants):
 
 
 # --------------------------------------------------
+# 4B. APPLICANT MANAGEMENT
+# --------------------------------------------------
+
+def validate_applicant(name, gpa, volunteer_hours, essay_score):
+    """
+    Checks applicant information and creates a valid record.
+    """
+
+    name = str(name).strip()
+
+    if not name:
+        raise ValueError("Applicant name cannot be empty.")
+
+    try:
+        gpa = float(gpa)
+        volunteer_hours = float(volunteer_hours)
+        essay_score = float(essay_score)
+    except (TypeError, ValueError):
+        raise ValueError("All scores and hours must be numbers.")
+
+    if not 0 <= gpa <= 4.0:
+        raise ValueError("GPA must be between 0 and 4.0.")
+
+    if volunteer_hours < 0 or not volunteer_hours.is_integer():
+        raise ValueError("Volunteer hours must be a non-negative whole number.")
+
+    if not 0 <= essay_score <= 100:
+        raise ValueError("Essay score must be between 0 and 100.")
+
+    return {
+        "name": name,
+        "gpa": gpa,
+        "volunteer_hours": int(volunteer_hours),
+        "essay_score": essay_score
+    }
+
+
+def applicants_to_rows(applicants):
+    """
+    Converts applicant records into rows for a Gradio table.
+    """
+
+    return [
+        [
+            applicant["id"],
+            applicant["name"],
+            applicant["gpa"],
+            applicant["volunteer_hours"],
+            applicant["essay_score"]
+        ]
+        for applicant in applicants
+    ]
+
+
+def rows_to_applicants(rows):
+    """
+    Converts edited Gradio table rows back into applicant records.
+    """
+
+    applicants = []
+
+    for row_number, row in enumerate(rows, start=1):
+
+        if row is None or all(
+            value is None or str(value).strip() == ""
+            for value in row
+        ):
+            continue
+
+        if len(row) != 5:
+            raise ValueError(
+                f"Row {row_number} must contain all five columns."
+            )
+
+        try:
+            applicant_id = int(float(row[0]))
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"Row {row_number}: applicant ID must be a number."
+            )
+
+        applicant = validate_applicant(
+            row[1],
+            row[2],
+            row[3],
+            row[4]
+        )
+
+        applicant["id"] = applicant_id
+        applicants.append(applicant)
+
+    if not applicants:
+        raise ValueError("The applicant pool cannot be empty.")
+
+    return applicants
+
+
+def add_applicant_to_pool(applicants, name, gpa, hours, essay):
+    """
+    Validates and adds a new applicant to the current pool.
+    """
+
+    new_applicant = validate_applicant(
+        name, gpa, hours, essay
+    )
+
+    next_id = 1
+
+    for applicant in applicants:
+        if applicant["id"] >= next_id:
+            next_id = applicant["id"] + 1
+
+    new_applicant["id"] = next_id
+
+    updated_pool = [applicant.copy() for applicant in applicants]
+    updated_pool.append(new_applicant)
+
+    return updated_pool
+
+# --------------------------------------------------
 # 5. MERGE SORT VISUALIZATION
 # --------------------------------------------------
 
@@ -427,121 +547,373 @@ def reset_visualization(steps):
     return 0, explanation, status, gr.Timer(active=False)
 
 
+
 # --------------------------------------------------
-# 6. GRADIO INTERFACE
+# 6. APPLICANT MANAGEMENT + GRADIO INTERFACE
 # --------------------------------------------------
 
-# Generate the initial algorithm trace.
-initial_ranking, initial_steps = rank_applicants(
-    ORIGINAL_APPLICANTS
-)
+# Initial applicant pool and sorting trace.
+initial_pool = [person.copy() for person in ORIGINAL_APPLICANTS]
+initial_ranking, initial_steps = rank_applicants(initial_pool)
 
-initial_explanation, initial_status = render_step(
-    0, initial_steps
-)
+initial_explanation, initial_status = render_step(0, initial_steps)
+
+
+def add_applicant_interface(pool, name, gpa, hours, essay):
+    """Adds an applicant through the interface."""
+
+    try:
+        updated_pool = add_applicant_to_pool(
+            pool, name, gpa, hours, essay
+        )
+
+        return (
+            updated_pool,
+            applicants_to_rows(updated_pool),
+            f"Successfully added {name.strip()}."
+        )
+
+    except (ValueError, TypeError, AttributeError) as error:
+        return (
+            pool,
+            applicants_to_rows(pool),
+            f"Error: {error}"
+        )
+
+
+def save_applicant_table(rows):
+    """Validates and saves changes made in the applicant table."""
+
+    try:
+        updated_pool = rows_to_applicants(rows)
+
+        # Check that applicant IDs are unique.
+        ids = [person["id"] for person in updated_pool]
+
+        if len(ids) != len(set(ids)):
+            raise ValueError("Applicant IDs must be unique.")
+
+        return (
+            updated_pool,
+            applicants_to_rows(updated_pool),
+            "Applicant table updated successfully."
+        )
+
+    except (ValueError, TypeError, AttributeError) as error:
+        return (
+            gr.update(),
+            gr.update(),
+            f"Error: {error}"
+        )
+
+
+def reset_applicant_pool():
+    """Restores the original ten applicants."""
+
+    pool = [person.copy() for person in ORIGINAL_APPLICANTS]
+
+    return (
+        pool,
+        applicants_to_rows(pool),
+        "Applicant pool restored to the original dataset."
+    )
+
+
+def submit_applicant_pool(pool):
+    """Sorts the current applicant pool and opens the visualizer."""
+
+    try:
+        ranked, steps = rank_applicants(pool)
+
+        explanation, status = render_step(0, steps)
+
+        return (
+            steps,
+            gr.update(maximum=len(steps) - 1, value=0),
+            explanation,
+            status,
+            gr.update(visible=False),
+            gr.update(visible=True)
+        )
+
+    except (ValueError, TypeError, KeyError) as error:
+        return (
+            gr.update(),
+            gr.update(),
+            f"Error: {error}",
+            "Please correct the applicant information.",
+            gr.update(visible=True),
+            gr.update(visible=False)
+        )
+
+
+# --------------------------------------------------
+# 7. BUILD THE APPLICATION
+# --------------------------------------------------
 
 with gr.Blocks(title="Scholarship Shortlist") as demo:
+
+    # Shared application data.
+    applicant_pool = gr.State(initial_pool)
+    steps_state = gr.State(initial_steps)
 
     gr.Markdown(
         """
         # Scholarship Shortlist
-        ### Understanding Merge Sort
+        ### A scholarship applicant ranking and decision-support tool
 
-        Follow how scholarship applicants are organized
-        from the highest final score to the lowest.
-
-        **How it works:** The algorithm divides the applicant
-        pool into smaller groups, compares scores, and merges
-        the groups back together in ranked order.
+        Manage applicants, explore the Merge Sort algorithm,
+        and identify the highest-scoring candidates.
         """
     )
 
-    steps_state = gr.State(initial_steps)
+    # ==================================================
+    # SCREEN 1: APPLICANT MANAGEMENT
+    # ==================================================
 
-    step_slider = gr.Slider(
-        minimum=0,
-        maximum=len(initial_steps) - 1,
-        value=0,
-        step=1,
-        label="Explore the algorithm's steps"
+    with gr.Column(visible=True) as management_screen:
+
+        gr.Markdown(
+            """
+            ## 1. Applicant Management
+
+            Review your applicant pool, edit existing records,
+            or add new scholarship applicants.
+            """
+        )
+
+        applicant_table = gr.Dataframe(
+            value=applicants_to_rows(initial_pool),
+            headers=[
+                "Applicant ID",
+                "Name",
+                "GPA (4.0)",
+                "Volunteer Hours",
+                "Essay Score (100)"
+            ],
+            datatype=["number", "str", "number", "number", "number"],
+            interactive=True,
+            label="Current Applicant Pool"
+        )
+
+        table_status = gr.Markdown(
+            "You can edit applicant information directly in the table."
+        )
+
+        with gr.Row():
+            save_table_button = gr.Button(
+                "Save Table Changes",
+                variant="secondary"
+            )
+
+            reset_pool_button = gr.Button(
+                "Reset Original Dataset"
+            )
+
+        gr.Markdown("### Add a New Applicant")
+
+        with gr.Row():
+            new_name = gr.Textbox(
+                label="Applicant Name",
+                placeholder="Enter full name"
+            )
+
+            new_gpa = gr.Number(
+                label="GPA (0–4.0)",
+                value=3.8
+            )
+
+        with gr.Row():
+            new_hours = gr.Number(
+                label="Volunteer Hours",
+                value=100
+            )
+
+            new_essay = gr.Number(
+                label="Essay Score (0–100)",
+                value=90
+            )
+
+        add_button = gr.Button(
+            "＋ Add Applicant",
+            variant="secondary"
+        )
+
+        add_status = gr.Markdown()
+
+        gr.Markdown(
+            """
+            ---
+            **Ready to rank your applicants?**
+
+            Save any table edits before submitting your applicant pool.
+            """
+        )
+
+        submit_button = gr.Button(
+            "Submit Applicant Pool →",
+            variant="primary"
+        )
+
+    # ==================================================
+    # SCREEN 2: MERGE SORT VISUALIZATION
+    # ==================================================
+
+    with gr.Column(visible=False) as visualization_screen:
+
+        gr.Markdown(
+            """
+            ## 2. Merge Sort Visualization
+
+            Follow the algorithm as it divides, compares,
+            selects, and merges scholarship applicants.
+            """
+        )
+
+        timer = gr.Timer(1.5, active=False)
+
+        step_slider = gr.Slider(
+            minimum=0,
+            maximum=len(initial_steps) - 1,
+            value=0,
+            step=1,
+            label="Explore the algorithm's steps"
+        )
+
+        explanation = gr.Markdown(initial_explanation)
+
+        status = gr.Markdown(initial_status)
+
+        with gr.Row():
+            previous_button = gr.Button("← Previous")
+            play_button = gr.Button("▶ Play", variant="primary")
+            pause_button = gr.Button("⏸ Pause")
+            reset_button = gr.Button("↺ Reset")
+            next_button = gr.Button("Next →")
+
+        gr.Markdown(
+            """
+            **Understanding the highlights**
+
+            - 🔵 Divide: Split the applicant list into smaller groups.
+            - 🟠 Compare: Compare two applicants' final scores.
+            - 🟢 Select: Choose the applicant with the higher score.
+            - 🟣 Merge: Combine groups into sorted order.
+            """
+        )
+
+        back_button = gr.Button("← Back to Applicant Management")
+
+    # ==================================================
+    # APPLICANT MANAGEMENT BUTTONS
+    # ==================================================
+
+    add_button.click(
+        fn=add_applicant_interface,
+        inputs=[
+            applicant_pool,
+            new_name,
+            new_gpa,
+            new_hours,
+            new_essay
+        ],
+        outputs=[
+            applicant_pool,
+            applicant_table,
+            add_status
+        ]
     )
 
-    timer = gr.Timer(1.5, active=False)
-
-    explanation = gr.Markdown(initial_explanation)
-
-    status = gr.Markdown(initial_status)
-
-    with gr.Row():
-        previous_button = gr.Button("← Previous")
-        play_button = gr.Button("▶ Play", variant="primary")
-        pause_button = gr.Button("⏸ Pause")
-        reset_button = gr.Button("↺ Reset")
-        next_button = gr.Button("Next →")
-
-    gr.Markdown(
-        """
-        ---
-        **Understanding the highlights**
-
-        - 🔵 Divide: Split the applicant list into smaller groups.
-        - 🟠 Compare: Compare two applicants' final scores.
-        - 🟢 Select: Choose the applicant with the higher score.
-        - 🟣 Merge: Combine groups into sorted order.
-        """
+    save_table_button.click(
+        fn=save_applicant_table,
+        inputs=applicant_table,
+        outputs=[
+            applicant_pool,
+            applicant_table,
+            table_status
+        ]
     )
 
-    # Move backward through the algorithm.
+    reset_pool_button.click(
+        fn=reset_applicant_pool,
+        outputs=[
+            applicant_pool,
+            applicant_table,
+            table_status
+        ]
+    )
+
+    submit_button.click(
+        fn=submit_applicant_pool,
+        inputs=applicant_pool,
+        outputs=[
+            steps_state,
+            step_slider,
+            explanation,
+            status,
+            management_screen,
+            visualization_screen
+        ]
+    )
+
+    # ==================================================
+    # VISUALIZATION BUTTONS
+    # ==================================================
+
     previous_button.click(
         fn=lambda current, steps: move_step(current, steps, -1),
         inputs=[step_slider, steps_state],
         outputs=[step_slider, explanation, status]
     )
 
-    # Move forward through the algorithm.
     next_button.click(
         fn=lambda current, steps: move_step(current, steps, 1),
         inputs=[step_slider, steps_state],
         outputs=[step_slider, explanation, status]
     )
 
-    # Allow the user to jump to any step.
     step_slider.change(
         fn=render_step,
         inputs=[step_slider, steps_state],
         outputs=[explanation, status]
     )
 
-    # Start automatic playback.
     play_button.click(
         fn=lambda: gr.Timer(active=True),
         outputs=timer
     )
 
-    # Pause automatic playback.
     pause_button.click(
         fn=lambda: gr.Timer(active=False),
         outputs=timer
     )
 
-    # Reset the visualization to the first event.
     reset_button.click(
         fn=reset_visualization,
         inputs=steps_state,
         outputs=[step_slider, explanation, status, timer]
     )
 
-    # Automatically advance through the algorithm.
     timer.tick(
         fn=autoplay_step,
         inputs=[step_slider, steps_state],
         outputs=[step_slider, explanation, status, timer]
     )
 
+    # Return to applicant management.
+    back_button.click(
+        fn=lambda: (
+            gr.update(visible=True),
+            gr.update(visible=False)
+        ),
+        outputs=[management_screen, visualization_screen]
+    )
+
 
 # --------------------------------------------------
-# 7. RUN APPLICATION
+# 8. LAUNCH APPLICATION
 # --------------------------------------------------
 
 if __name__ == "__main__":
     demo.launch()
+
