@@ -446,7 +446,7 @@ The screenshots folder is included for demonstration and documentation purposes.
 
 ## 9. Deployment
 
-**GitHub Repository:** [Insert GitHub repository link]
+**GitHub Repository:** [\[Insert GitHub repository link\]](https://github.com/sahanag0812-debug/final_project)
 
 
 ## 10. Author and Acknowledgements
