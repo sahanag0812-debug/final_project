@@ -368,28 +368,22 @@ The following tests should be run before submission. Record the actual output an
 
 ### Evidence of testing
 
-Include screenshots of at least a few actual runs. Recommended examples:
+## Screenshots
 
-1. **Applicant Management:** Show the editable applicant table and the process of adding or changing an applicant.
-2. **Merge Sort Simulation:** Show a comparison event with two applicants and their scores.
-3. **Merge Sort Simulation:** Show a merge event displaying the combined sorted group.
-4. **Scholarship Results:** Show the completed ranking and Top N shortlist.
-5. **Input Validation:** Show an example of an invalid entry and the resulting error message.
-
-Add your screenshots to the repository and embed them below. Replace the example filenames with the actual filenames you upload.
-
-```markdown
+### Applicant Management
 ![Applicant Management](screenshots/management.png)
 
-![Merge Sort Comparison](screenshots/merge_steps_png)
+### Merge Sort Comparison
+![Merge Sort Comparison](screenshots/merge_steps.png)
 
+### Merge Sort Output
 ![Merge Sort Output](screenshots/merge_final.png)
 
-![Scolarship Results](screenshots/results_one.png)
+### Scholarship Results
+![Scholarship Results](screenshots/results_one.png)
 
+### Input Validation
 ![Input Validation](screenshots/input_testing.png)
-
-```
 
 ## 8. Installation and Instructions to Run
 
@@ -454,13 +448,10 @@ The screenshots folder is included for demonstration and documentation purposes.
 
 **GitHub Repository:** [Insert GitHub repository link]
 
-**Hugging Face Application:** [Insert deployed Hugging Face Space link]
-
-The GitHub repository contains the source code, dependencies, and project documentation. The Hugging Face Space provides access to the deployed interactive application.
 
 ## 10. Author and Acknowledgements
 
-**Author:** [Your Name]
+**Author:** Sahana Gupta
 **Course:** CISC 121
 **Project:** Scholarship Shortlist
 
@@ -475,7 +466,7 @@ The Merge Sort algorithm used by the application is implemented directly in the 
 - **Python:** Applicant data management, score calculation, validation, and Merge Sort implementation.
 - **Gradio:** Interactive graphical user interface and simulation controls.
 - **GitHub:** Source-code management and project repository.
-- **Hugging Face Spaces:** Application deployment.
+- **Render:** Application deployment.
 
 ---
 
